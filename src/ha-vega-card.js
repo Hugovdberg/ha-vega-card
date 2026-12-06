@@ -1,6 +1,7 @@
 import { changeset } from "vega";
 import embed from "vega-embed";
 import { compile } from "vega-lite";
+import { readHistory, readSource } from "./data/sources.js";
 import { transformData } from "./data/transform.js";
 
 class HaVegaCard extends HTMLElement {
@@ -166,7 +167,7 @@ class HaVegaCard extends HTMLElement {
       this._entities.set(source.name, entity);
 
       try {
-        const rawData = this.readSource(source, entity);
+        const rawData = readSource(source, entity);
         const data = transformData(rawData, source.transform);
 
         this._datasets.set(source.name, data);
@@ -185,65 +186,6 @@ class HaVegaCard extends HTMLElement {
     if (changed) {
       this.render();
     }
-  }
-
-  // --------------------------------------------------
-  // SYNCHRONOUS DATA ADAPTERS
-  // --------------------------------------------------
-
-  readSource(source, entity) {
-    if (!entity) return null;
-
-    switch (source.source) {
-      case "state":
-        return entity.state;
-
-      case "attribute":
-        return entity.attributes[source.attribute] ?? null;
-
-      default:
-        return null;
-    }
-  }
-
-  // --------------------------------------------------
-  // HISTORY ADAPTER
-  // --------------------------------------------------
-
-  async readHistory(source) {
-    const hours = source.hours ?? 24;
-
-    const end = new Date();
-    const start = new Date(end.getTime() - hours * 60 * 60 * 1000);
-
-    const params = new URLSearchParams({
-      filter_entity_id: source.entity,
-      end_time: end.toISOString(),
-      minimal_response: "1",
-      no_attributes: "1",
-    });
-
-    const url =
-      `history/period/${encodeURIComponent(start.toISOString())}` + `?${params.toString()}`;
-
-    console.debug(`[ha-vega-card] Fetching history: ${source.name}`, url);
-
-    const response = await this._hass.callApi("GET", url);
-
-    // HA returns an array of arrays
-    const states = response.flat();
-
-    // Convert to records
-    return states
-      .filter((state) => state.last_changed && state.state != null)
-      .map((state) => {
-        const numeric = Number(state.state);
-
-        return {
-          time: state.last_changed,
-          value: state.state.trim() !== "" && Number.isFinite(numeric) ? numeric : state.state,
-        };
-      });
   }
 
   // --------------------------------------------------
@@ -271,7 +213,7 @@ class HaVegaCard extends HTMLElement {
     this.render();
 
     try {
-      const data = await this.readHistory(source);
+      const data = await readHistory(this._hass, source);
 
       // Ignore responses from old configurations
       if (generation !== this._generation || !this.isConnected) {

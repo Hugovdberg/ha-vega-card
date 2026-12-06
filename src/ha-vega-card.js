@@ -1,6 +1,7 @@
+import { changeset } from "vega";
 import embed from "vega-embed";
 import { compile } from "vega-lite";
-import { changeset } from "vega";
+import { transformData } from "./data/transform.js";
 
 class HaVegaCard extends HTMLElement {
   constructor() {
@@ -166,7 +167,7 @@ class HaVegaCard extends HTMLElement {
 
       try {
         const rawData = this.readSource(source, entity);
-        const data = this.transformData(rawData, source.transform);
+        const data = transformData(rawData, source.transform);
 
         this._datasets.set(source.name, data);
         this._dirtyDatasets.add(source.name);
@@ -202,29 +203,6 @@ class HaVegaCard extends HTMLElement {
 
       default:
         return null;
-    }
-  }
-
-  transformData(data, transform) {
-    if (!transform) return data;
-
-    switch (transform.type) {
-      case "entries": {
-        if (data === null || typeof data !== "object" || Array.isArray(data)) {
-          throw new Error("Entries transformation requires an object");
-        }
-
-        const keyName = transform.key ?? "key";
-        const valueName = transform.value ?? "value";
-
-        return Object.entries(data).map(([key, value]) => ({
-          [keyName]: key,
-          [valueName]: value,
-        }));
-      }
-
-      default:
-        throw new Error(`Unknown transformation: ${transform.type}`);
     }
   }
 

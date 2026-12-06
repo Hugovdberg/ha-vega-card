@@ -1,6 +1,6 @@
 import { changeset } from "vega";
 import embed from "vega-embed";
-import { compile } from "vega-lite";
+import { validateConfig } from "./config.js";
 import { readHistory, readSource } from "./data/sources.js";
 import { transformData } from "./data/transform.js";
 
@@ -41,99 +41,45 @@ class HaVegaCard extends HTMLElement {
   // --------------------------------------------------
 
   setConfig(config) {
-    console.debug("[ha-vega-card] Loading config", config);
+    // 1. Validate before changing anything
+    const validatedConfig = validateConfig(config);
 
-    if (!Array.isArray(config.data) || !config.data.length) {
-      throw new Error("Minimaal één databron vereist");
-    }
-
-    const names = new Set();
-
-    for (const source of config.data) {
-      if (!source.name || !source.entity) {
-        throw new Error("Elke databron vereist name en entity");
-      }
-
-      if (!["state", "attribute", "history"].includes(source.source)) {
-        throw new Error(`Onbekende databron: ${source.source}`);
-      }
-
-      if (source.source === "attribute" && !source.attribute) {
-        throw new Error(`Attribuut ontbreekt bij ${source.name}`);
-      }
-
-      if (source.source === "history") {
-        const hours = source.hours ?? 24;
-        const interval = source.refresh_interval ?? 300;
-
-        if (!Number.isFinite(hours) || hours <= 0) {
-          throw new Error(`Ongeldige hours bij ${source.name}`);
-        }
-
-        if (!Number.isFinite(interval) || interval < 10) {
-          throw new Error(`refresh_interval moet minimaal 10 seconden zijn bij ${source.name}`);
-        }
-      }
-
-      if (names.has(source.name)) {
-        throw new Error(`Dubbele datasetnaam: ${source.name}`);
-      }
-
-      if (source.transform) {
-        const transform = source.transform;
-
-        if (transform.type !== "entries") {
-          throw new Error(`Unknown transformation: ${transform.type}`);
-        }
-
-        const keyName = transform.key ?? "key";
-        const valueName = transform.value ?? "value";
-
-        if (
-          typeof keyName !== "string" ||
-          typeof valueName !== "string" ||
-          !keyName ||
-          !valueName ||
-          keyName === valueName
-        ) {
-          throw new Error(`Invalid transform field names: ${source.name}`);
-        }
-      }
-      names.add(source.name);
-    }
-
-    // Invalidate previous async operations
+    // 2. Invalidate pending async operations
     this._generation++;
+
+    // 3. Stop existing background activity
+    this.stopHistoryTimers();
+
+    // 4. Store new configuration
+    this._config = validatedConfig;
+
+    // 5. Reset data state
+    this._entities.clear();
+    this._datasets.clear();
+    this._historyStatus.clear();
+    this._dirtyDatasets.clear();
+    this._vegaDatasetNames.clear();
+
+    // 6. Reset layout state
     this._dimensions = null;
     this._heightFromParent = false;
 
-    // Stop previous timers
-    this.stopHistoryTimers();
-
-    if (!config.vega || typeof config.vega !== "object") {
-      throw new Error("Vega-Lite-specificatie ontbreekt");
-    }
-
+    // 7. Configure host element
     this.style.display = "block";
     this.style.width = "100%";
     this.style.height = "100%";
 
-    this._config = config;
-
-    this._entities.clear();
-    this._datasets.clear();
-    this._historyStatus.clear();
-
-    // Update synchronous sources
+    // 8. Read current HA states
     if (this._hass) {
       this.updateSources();
     }
 
-    // Start history loading when attached to DOM
+    // 9. Restart history updates
     if (this.isConnected) {
       this.startHistoryTimers();
     }
 
+    // 10. Render
     this.render();
   }
 
@@ -172,7 +118,6 @@ class HaVegaCard extends HTMLElement {
 
         this._datasets.set(source.name, data);
         this._dirtyDatasets.add(source.name);
-        console.debug(`[ha-vega-card] Dataset updated: ${source.name}`, data);
       } catch (error) {
         console.error(`[ha-vega-card] Dataset error: ${source.name}`, error);
 
@@ -283,8 +228,6 @@ class HaVegaCard extends HTMLElement {
   // --------------------------------------------------
 
   connectedCallback() {
-    console.debug("[ha-vega-card] Connected");
-
     this.startHistoryTimers();
     // Restore visualization if data already exists
     if (this._datasets.size > 0) {
@@ -292,12 +235,9 @@ class HaVegaCard extends HTMLElement {
     }
 
     this.observeDimensions();
-    this.debugAncestors();
   }
 
   disconnectedCallback() {
-    console.debug("[ha-vega-card] Disconnected");
-
     this.stopHistoryTimers();
 
     // Invalidate pending requests
@@ -365,7 +305,9 @@ class HaVegaCard extends HTMLElement {
 
     const view = this._vegaResult.view;
 
-    for (const name of this._dirtyDatasets) {
+    const dirtyDatasets = new Set(this._dirtyDatasets);
+    this._dirtyDatasets.clear();
+    for (const name of dirtyDatasets) {
       const runtimeName = this._vegaDatasetNames.get(name);
 
       if (!runtimeName) {
@@ -377,42 +319,27 @@ class HaVegaCard extends HTMLElement {
 
       const records = Array.isArray(data) ? data : [];
 
-      view.change(
-        runtimeName,
-        changeset()
-          .remove(() => true)
-          .insert(records),
-      );
+      try {
+        view.change(
+          runtimeName,
+          changeset()
+            .remove(() => true)
+            .insert(records),
+        );
 
-      console.debug(`[ha-vega-card] Updated Vega dataset: ${name}`, records.length);
+        console.debug(`[ha-vega-card] Updated Vega dataset: ${name}`, records.length);
+      } catch (error) {
+        console.error("[ha-vega-card] Update Vega failed", error);
+        this._dirtyDatasets.add(name);
+      }
     }
 
-    await view.runAsync();
-
-    this._dirtyDatasets.clear();
-  }
-  debugAncestors() {
-    let element = this;
-
-    const ancestors = [];
-
-    for (let i = 0; i < 8 && element; i++) {
-      const rect = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-
-      ancestors.push({
-        level: i,
-        tag: element.tagName.toLowerCase(),
-        height: Math.round(rect.height),
-        cssHeight: style.height,
-        display: style.display,
-        gridRow: style.gridRow,
-      });
-
-      element = element.parentElement;
+    try {
+      await view.runAsync();
+    } catch (error) {
+      console.error("[ha-vega-card] Update Vega failed", error);
+      for (const name of dirtyDatasets) this._dirtyDatasets.add(name);
     }
-
-    console.table(ancestors);
   }
 
   async initializeDimensions() {
@@ -437,11 +364,6 @@ class HaVegaCard extends HTMLElement {
       ? "100%"
       : `${this._dimensions.height}px`;
 
-    console.debug("[ha-vega-card] Initialized dimensions", {
-      ...this._dimensions,
-      heightFromParent: this._heightFromParent,
-    });
-
     return this._dimensions;
   }
 
@@ -463,11 +385,6 @@ class HaVegaCard extends HTMLElement {
         return;
       }
 
-      console.debug("[ha-vega-card] Dimensions changed", {
-        previous: { ...this._dimensions },
-        current: { width, height },
-      });
-
       this._dimensions = { width, height };
 
       this.scheduleVegaRender();
@@ -488,7 +405,6 @@ class HaVegaCard extends HTMLElement {
     await view.runAsync();
   }
   async renderVega() {
-    console.debug("[ha-vega-card] renderVega");
     if (!this._vegaContainer) return;
 
     const dimensions = await this.initializeDimensions();
@@ -530,7 +446,6 @@ class HaVegaCard extends HTMLElement {
       },
     };
 
-    console.count("[ha-vega-card] vega embed");
     this._vegaResult = await embed(this._vegaContainer, spec, {
       mode: "vega-lite",
       actions: false,
@@ -549,8 +464,6 @@ class HaVegaCard extends HTMLElement {
     }
 
     this._dirtyDatasets.clear();
-
-    console.debug("[ha-vega-card] Vega initialized");
   }
   // --------------------------------------------------
   // CARD SIZING
@@ -569,8 +482,4 @@ class HaVegaCard extends HTMLElement {
   }
 }
 
-console.debug("[ha-vega-card] Registering custom element");
-
 customElements.define("ha-vega-card", HaVegaCard);
-
-console.log("[ha-vega-card] Custom element registered");

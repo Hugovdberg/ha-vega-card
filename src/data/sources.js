@@ -28,9 +28,6 @@ export async function readHistory(hass, source) {
   });
 
   const url = `history/period/${encodeURIComponent(start.toISOString())}` + `?${params.toString()}`;
-
-  console.debug(`[ha-vega-card.sources] Fetching history: ${source.name}`, url);
-
   const response = await hass.callApi("GET", url);
 
   // HA returns an array of arrays

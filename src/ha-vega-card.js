@@ -204,6 +204,9 @@ class HaVegaCard extends HTMLElement {
 
       this._card = this.querySelector("ha-card");
       this._vegaContainer = this.querySelector(".vega-container");
+      if (this.isConnected) {
+        this.observeDimensions();
+      }
     }
 
     // Update Vega when data changes
@@ -300,7 +303,7 @@ class HaVegaCard extends HTMLElement {
   }
 
   observeDimensions() {
-    if (this._resizeObserver) return;
+    if (this._resizeObserver || !this._vegaContainer) return;
 
     this._resizeObserver = new ResizeObserver(() => {
       if (!this._dimensions || !this._vegaContainer) return;
@@ -322,6 +325,12 @@ class HaVegaCard extends HTMLElement {
       this.scheduleVegaRender();
     });
 
+    console.debug("[ha-vega-card] Observer target", {
+      target: this._vegaContainer,
+      isElement: this._vegaContainer instanceof Element,
+      isConnected: this._vegaContainer?.isConnected,
+      cardConnected: this.isConnected,
+    });
     this._resizeObserver.observe(this._vegaContainer);
   }
 

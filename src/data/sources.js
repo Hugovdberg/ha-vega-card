@@ -4,6 +4,7 @@
 /** @typedef {import("../types.js").HomeAssistant} HomeAssistant */
 /** @typedef {import("../types.js").HistoryRecord} HistoryRecord */
 /** @typedef {import("../types.js").RecorderResponse} RecorderResponse */
+
 /**
  * @param {DataSource} source
  * @param {EntityState | null | undefined} entity

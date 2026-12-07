@@ -1,26 +1,27 @@
 {
-	"name": "ha-vega-card",
-	"version": "0.1.0",
-	"private": true,
-	"type": "module",
-	"scripts": {
-		"build": "vite build",
-		"dev": "vite build --watch",
-		"lint": "biome check src/",
-		"lint:fix": "biome check --write src/",
-		"format": "biome format --write src/"
-	},
-	"dependencies": {
-		"vega": "^6.4.0",
-		"vega-embed": "^7.4.0",
-		"vega-lite": "^6.5.0"
-	},
-	"devDependencies": {
-		"@biomejs/biome": "2.6.10",
-		"typescript": "^7.0.2",
-		"vite": "^7.0.0"
-	},
-	"allowScripts": {
-		"esbuild@0.28.2": true
-	}
+  "name": "ha-vega-card",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch",
+    "lint": "biome check src/",
+    "lint:fix": "biome check --write src/",
+    "typecheck": "tsc --noEmit",
+    "format": "biome format --write src/"
+  },
+  "dependencies": {
+    "vega": "^6.4.0",
+    "vega-embed": "^7.4.0",
+    "vega-lite": "^6.5.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "typescript": "^7.0.2",
+    "vite": "^7.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
 }

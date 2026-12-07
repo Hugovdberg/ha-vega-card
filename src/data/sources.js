@@ -1,4 +1,33 @@
-// Read state or attribute from the entity
+/**
+ * @typedef {Object} HomeAssistant
+ * @property {(method: string, path: string) => Promise<unknown>} callApi
+ */
+
+/**
+ * @typedef {Object} EntityState
+ * @property {string} state
+ * @property {Record<string, unknown>} attributes
+ */
+
+/**
+ * @typedef {Object} HistoryRecord
+ * @property {string} time
+ * @property {number | string} value
+ */
+
+/**
+ * @typedef {Object} DataSource
+ * @property {"state" | "attribute" | "history"} source
+ * @property {string} name
+ * @property {string} entity
+ * @property {string} [attribute]
+ */
+
+/**
+ * @param {DataSource} source
+ * @param {EntityState | null | undefined} entity
+ * @returns {string | null}
+ */
 export function readSource(source, entity) {
   if (!entity) return null;
 
@@ -13,7 +42,12 @@ export function readSource(source, entity) {
       return null;
   }
 }
-// Read historical data from the API
+
+/**
+ * @param {HomeAssistant} hass
+ * @param {DataSource} source
+ * @returns {Promise<HistoryRecord[]>}
+ */
 export async function readHistory(hass, source) {
   const hours = source.hours ?? 24;
 

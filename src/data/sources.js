@@ -15,7 +15,7 @@ export function readSource(source, entity) {
 
   switch (source.source) {
     case "state":
-      return entity.state;
+      return {time: entity.last_updated, value: entity.state};
 
     case "attribute":
       return entity.attributes[source.attribute] ?? null;

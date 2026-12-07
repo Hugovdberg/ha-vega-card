@@ -12,9 +12,8 @@ class HaVegaCard extends HTMLElement {
     this._card = null;
 
     this._dataManager = new DataManager();
-    // History management
-    this._historyStatus = new Map();
-    this._historyTimers = new Map();
+    this.updateData = this.updateData.bind(this);
+    this._dataManager.subscribe(this.updateData);
 
     // Data update management
     this._dirtyDatasets = new Set();
@@ -39,6 +38,8 @@ class HaVegaCard extends HTMLElement {
   // --------------------------------------------------
 
   setConfig(config) {
+    console.debug("[ha-vega-card] setConfig");
+
     // 1. Validate before changing anything
     const validatedConfig = validateConfig(config);
 
@@ -46,7 +47,7 @@ class HaVegaCard extends HTMLElement {
     this._generation++;
 
     // 3. Stop existing background activity
-    this.stopHistoryTimers();
+    this._dataManager.stop();
 
     // Reset Vega for the new configuration
     this.destroyVega();
@@ -61,7 +62,6 @@ class HaVegaCard extends HTMLElement {
 
     // 5. Reset data state
     this._dataManager.reset();
-    this._historyStatus.clear();
     this._dirtyDatasets.clear();
     this._vegaDatasetNames.clear();
 
@@ -79,7 +79,7 @@ class HaVegaCard extends HTMLElement {
 
     // 9. Restart history updates
     if (this.isConnected) {
-      this.startHistoryTimers();
+      this._dataManager.start(validatedConfig);
     }
   }
 
@@ -92,63 +92,26 @@ class HaVegaCard extends HTMLElement {
     this.updateData();
   }
   updateData() {
-    const dirtyDatasets = this._dataManager.updateStates(this._hass, this._config);
+    const { dirtyDatasets, pendingHistory } = this._dataManager.update(this._hass, this._config);
+    // console.debug("[ha-vega-card] updateData", {
+    //   dirtyDatasets: [...dirtyDatasets],
+    //   pendingHistory,
+    // });
     for (const name of dirtyDatasets) {
       this._dirtyDatasets.add(name);
     }
-    if (dirtyDatasets.size > 0) {
+    if (dirtyDatasets.size > 0 && this.isConnected) {
       this.render();
     }
-  }
-
-  // --------------------------------------------------
-  // ASYNC HISTORY REFRESH
-  // --------------------------------------------------
-
-  async refreshHistory(source) {
-    const name = source.name;
-
-    const newData = await this._dataManager.updateHistory(this._hass, source);
-
-    if (newData) {
-      this._dirtyDatasets.add(name);
-      this.render();
-    }
-  }
-
-  // --------------------------------------------------
-  // HISTORY TIMERS
-  // --------------------------------------------------
-
-  startHistoryTimers() {
-    if (!this._config || !this._hass || !this.isConnected) {
-      return;
-    }
-
-    for (const source of this._config.data) {
-      if (source.source !== "history") continue;
-
-      if (this._historyTimers.has(source.name)) continue;
-
-      // Initial fetch
-      this.refreshHistory(source);
-
-      const interval = (source.refresh_interval ?? 300) * 1000;
-
-      const timer = setInterval(() => {
-        this.refreshHistory(source);
-      }, interval);
-
-      this._historyTimers.set(source.name, timer);
-    }
-  }
-
-  stopHistoryTimers() {
-    for (const timer of this._historyTimers.values()) {
-      clearInterval(timer);
-    }
-
-    this._historyTimers.clear();
+    pendingHistory.then((historyChanged) => {
+      // console.debug("[ha-vega-card] History completed", [...historyChanged]);
+      for (const name of historyChanged) {
+        this._dirtyDatasets.add(name);
+      }
+      if (historyChanged.size > 0 && this.isConnected) {
+        this.render();
+      }
+    });
   }
 
   // --------------------------------------------------
@@ -156,7 +119,11 @@ class HaVegaCard extends HTMLElement {
   // --------------------------------------------------
 
   connectedCallback() {
-    this.startHistoryTimers();
+    console.debug("[ha-vega-card] connected", {
+      hasConfig: !!this._config,
+      hasHass: !!this._hass,
+    });
+    this._dataManager.start(this._config);
     // Restore visualization if data already exists
     if (this._dataManager.hasDatasets()) {
       this.render();
@@ -166,14 +133,10 @@ class HaVegaCard extends HTMLElement {
   }
 
   disconnectedCallback() {
-    this.stopHistoryTimers();
+    this._dataManager.stop();
 
     // Invalidate pending requests
     this._generation++;
-
-    for (const status of this._historyStatus.values()) {
-      status.loading = false;
-    }
 
     this.destroyVega();
     this._resizeObserver?.disconnect();
@@ -360,13 +323,19 @@ class HaVegaCard extends HTMLElement {
     }
 
     // First initialization
-    const datasets = Object.fromEntries(
-      [...this._dataManager.getDatasets()].filter(([, data]) => Array.isArray(data)),
-    );
+    const datasets = {};
+    for (const source of this._config.data) {
+      const data = this._dataManager.getDataset(source.name);
 
-    const dataName = this._config.vega.data?.name;
+      datasets[source.name] = Array.isArray(data) ? data : [];
+    }
 
-    if (dataName && !Object.hasOwn(datasets, dataName)) {
+    const requiredDatasets = this._config.data.map((source) => source.name);
+
+    const missingDatasets = requiredDatasets.filter((name) => !Object.hasOwn(datasets, name));
+
+    if (missingDatasets.length > 0) {
+      console.debug("[ha-vega-card] Waiting for datasets:", missingDatasets);
       return;
     }
 

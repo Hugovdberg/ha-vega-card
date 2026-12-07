@@ -1,21 +1,55 @@
-export function validateConfig(config) {
-  if (!Array.isArray(config.data) || !config.data.length) {
-    throw new Error("Minimaal één databron vereist");
+/** @typedef {import("./types.js").DataSource} DataSource
+ * @typedef {import("./types.js").CardConfig} CardConfig
+ * @typedef {import("./types.js").LayoutSpec} LayoutSpec
+ */
+
+/**
+ * @param {unknown} input
+ * @returns {CardConfig}
+ */
+export function parseConfig(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Invalid configuration, expected an object");
+  }
+  const sources = _parseDataSources(input);
+  const layout = _parseLayout(input);
+  if (
+    !("vega" in input) ||
+    !input.vega ||
+    typeof input.vega !== "object" ||
+    Array.isArray(input.vega)
+  ) {
+    throw new Error("Vega-Lite-specification missing");
+  }
+  return {
+    sources,
+    vega: input.vega,
+    layout,
+  };
+}
+
+/**
+ * @param {Object} input
+ * @returns {Map<string, DataSource>}
+ */
+function _parseDataSources(input) {
+  if (!("data" in input) || !Array.isArray(input.data) || input.data.length < 1) {
+    throw new Error("Invalid configuration, need at least one datasource");
   }
 
-  const names = new Set();
+  const sources = new Map();
 
-  for (const source of config.data) {
+  for (const source of input.data) {
     if (!source.name || !source.entity) {
-      throw new Error("Elke databron vereist name en entity");
+      throw new Error("Invalid configuration, missing name or entity");
     }
 
     if (!["state", "attribute", "history"].includes(source.source)) {
-      throw new Error(`Onbekende databron: ${source.source}`);
+      throw new Error(`Invalid configuration, unknown source type (source: ${source.source})`);
     }
 
     if (source.source === "attribute" && !source.attribute) {
-      throw new Error(`Attribuut ontbreekt bij ${source.name}`);
+      throw new Error(`Invalid config, attribute is missing (source: ${source.name})`);
     }
 
     if (source.source === "history") {
@@ -23,23 +57,27 @@ export function validateConfig(config) {
       const interval = source.refresh_interval ?? 300;
 
       if (!Number.isFinite(hours) || hours <= 0) {
-        throw new Error(`Ongeldige hours bij ${source.name}`);
+        throw new Error(`Invalid configuration, invalid number of hours (source: ${source.name})`);
       }
 
       if (!Number.isFinite(interval) || interval < 10) {
-        throw new Error(`refresh_interval moet minimaal 10 seconden zijn bij ${source.name}`);
+        throw new Error(
+          `Invalid configuration, interval must be at least 10 seconds (source: ${source.name})`,
+        );
       }
     }
 
-    if (names.has(source.name)) {
-      throw new Error(`Dubbele datasetnaam: ${source.name}`);
+    if (sources.has(source.name)) {
+      throw new Error(`Invalid configuration, duplicate datasource name (source: ${source.name})`);
     }
 
     if (source.transform) {
       const transform = source.transform;
 
       if (transform.type !== "entries") {
-        throw new Error(`Unknown transformation: ${transform.type}`);
+        throw new Error(
+          `Invalid configuration, unknown transformation (source: ${transform.type})`,
+        );
       }
 
       const keyName = transform.key ?? "key";
@@ -52,13 +90,30 @@ export function validateConfig(config) {
         !valueName ||
         keyName === valueName
       ) {
-        throw new Error(`Invalid transform field names: ${source.name}`);
+        throw new Error(
+          `Invalid configuration, invalid transform field names (source: ${source.name})`,
+        );
       }
     }
-    names.add(source.name);
+    sources.set(source.name, {
+      ...source,
+      hours: source.hours ?? 24,
+      refresh_interval: source.refresh_interval ?? 300,
+    });
   }
-  if (!config.vega || typeof config.vega !== "object" || Array.isArray(config.vega)) {
-    throw new Error("Vega-Lite-specificatie ontbreekt of is ongeldig", config.vega);
+
+  return sources;
+}
+
+/**
+ * @param {Object} input
+ * @return {LayoutSpec}
+ */
+function _parseLayout(input) {
+  const layout = { height: 250 };
+
+  if (!("layout" in input) || Array.isArray(input.layout)) {
+    return layout;
   }
-  return config;
+  return layout;
 }

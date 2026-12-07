@@ -1,6 +1,6 @@
 import { changeset } from "vega";
 import embed from "vega-embed";
-import { validateConfig } from "./config.js";
+import { parseConfig } from "./config.js";
 import { DataManager } from "./data/data-manager.js";
 
 class HaVegaCard extends HTMLElement {
@@ -37,11 +37,11 @@ class HaVegaCard extends HTMLElement {
   // CONFIGURATION
   // --------------------------------------------------
 
-  setConfig(config) {
+  setConfig(input) {
     console.debug("[ha-vega-card] setConfig");
 
     // 1. Validate before changing anything
-    const validatedConfig = validateConfig(config);
+    const config = parseConfig(input);
 
     // 2. Invalidate pending async operations
     this._generation++;
@@ -58,7 +58,7 @@ class HaVegaCard extends HTMLElement {
     }
 
     // 4. Store new configuration
-    this._config = validatedConfig;
+    this._config = config;
 
     // 5. Reset data state
     this._dataManager.reset();
@@ -79,7 +79,7 @@ class HaVegaCard extends HTMLElement {
 
     // 9. Restart history updates
     if (this.isConnected) {
-      this._dataManager.start(validatedConfig);
+      this._dataManager.start(config);
     }
   }
 
@@ -324,19 +324,10 @@ class HaVegaCard extends HTMLElement {
 
     // First initialization
     const datasets = {};
-    for (const source of this._config.data) {
-      const data = this._dataManager.getDataset(source.name);
+    for (const name of this._config.sources.keys()) {
+      const data = this._dataManager.getDataset(name);
 
-      datasets[source.name] = Array.isArray(data) ? data : [];
-    }
-
-    const requiredDatasets = this._config.data.map((source) => source.name);
-
-    const missingDatasets = requiredDatasets.filter((name) => !Object.hasOwn(datasets, name));
-
-    if (missingDatasets.length > 0) {
-      console.debug("[ha-vega-card] Waiting for datasets:", missingDatasets);
-      return;
+      datasets[name] = Array.isArray(data) ? data : [];
     }
 
     const spec = {

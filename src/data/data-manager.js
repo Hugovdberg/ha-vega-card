@@ -20,7 +20,7 @@ export class DataManager {
   start(config) {
     if (!config) return;
 
-    for (const source of config.data) {
+    for (const source of config.sources.values()) {
       if (source.source !== "history") continue;
 
       // Initial fetch
@@ -133,13 +133,13 @@ export class DataManager {
     const staleHistory = new Set(this._staleHistory);
     this._staleHistory.clear();
     for (const name of staleHistory) {
-      const source = config.data.find((source) => source.name === name);
+      const source = config.sources.get(name);
       if (!source) {
         console.warn(`[ha-vega-card] Unknown history source: ${name}`);
         continue;
       }
 
-      const result = await this._updateHistory(hass, source);
+      const result = await this._updateHistory(hass, name, source);
       // console.debug("[DataManager] History result", {
       //   name,
       //   result,
@@ -165,35 +165,34 @@ export class DataManager {
     const dirtyDatasets = new Set();
     if (!config || !hass) return dirtyDatasets;
 
-    for (const source of config.data) {
+    for (const [name, source] of config.sources) {
       // History has its own update mechanism
       if (source.source === "history") continue;
 
       const entity = hass.states[source.entity];
 
-      if (this.hasEntity(source.name) && this.getEntity(source.name) === entity) {
+      if (this.hasEntity(name) && this.getEntity(name) === entity) {
         continue;
       }
 
-      this.setEntity(source.name, entity);
+      this.setEntity(name, entity);
 
       try {
         const rawData = readSource(source, entity);
         const data = transformData(rawData, source.transform);
 
-        this.setDataset(source.name, data);
+        this.setDataset(name, data);
       } catch (error) {
-        console.error(`[ha-vega-card] Dataset error: ${source.name}`, error);
+        console.error(`[ha-vega-card] Dataset error: ${name}`, error);
 
-        this.deleteDataset(source.name);
+        this.deleteDataset(name);
       }
-      dirtyDatasets.add(source.name);
+      dirtyDatasets.add(name);
     }
 
     return dirtyDatasets;
   }
-  async _updateHistory(hass, source) {
-    const name = source.name;
+  async _updateHistory(hass, name, source) {
     const generation = this._generation;
 
     const status = this._historyStatus.get(name) ?? {

@@ -1,3 +1,10 @@
+/** @typedef {import("../types.js").Transform} Transform */
+
+/**
+ * @param {unknown} data
+ * @param {Transform | undefined} transform
+ * @returns {unknown}
+ */
 export function transformData(data, transform) {
   if (!transform) return data;
 

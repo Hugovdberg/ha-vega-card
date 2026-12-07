@@ -1,32 +1,13 @@
-/**
- * @typedef {Object} HomeAssistant
- * @property {(method: string, path: string) => Promise<unknown>} callApi
- */
-
-/**
- * @typedef {Object} EntityState
- * @property {string} state
- * @property {Record<string, unknown>} attributes
- */
-
-/**
- * @typedef {Object} HistoryRecord
- * @property {string} time
- * @property {number | string} value
- */
-
-/**
- * @typedef {Object} DataSource
- * @property {"state" | "attribute" | "history"} source
- * @property {string} name
- * @property {string} entity
- * @property {string} [attribute]
- */
-
+/** @typedef {import("../types.js").DataSource} DataSource */
+/** @typedef {import("../types.js").HistorySource} HistorySource */
+/** @typedef {import("../types.js").EntityState} EntityState */
+/** @typedef {import("../types.js").HomeAssistant} HomeAssistant */
+/** @typedef {import("../types.js").HistoryRecord} HistoryRecord */
+/** @typedef {import("../types.js").RecorderResponse} RecorderResponse */
 /**
  * @param {DataSource} source
  * @param {EntityState | null | undefined} entity
- * @returns {string | null}
+ * @returns {unknown}
  */
 export function readSource(source, entity) {
   if (!entity) return null;
@@ -45,10 +26,11 @@ export function readSource(source, entity) {
 
 /**
  * @param {HomeAssistant} hass
- * @param {DataSource} source
+ * @param {HistorySource} source
  * @returns {Promise<HistoryRecord[]>}
  */
 export async function readHistory(hass, source) {
+  if (source.source !== "history") return [];
   const hours = source.hours ?? 24;
 
   const end = new Date();
@@ -62,6 +44,7 @@ export async function readHistory(hass, source) {
   });
 
   const url = `history/period/${encodeURIComponent(start.toISOString())}` + `?${params.toString()}`;
+  /** @type {RecorderResponse} */
   const response = await hass.callApi("GET", url);
 
   // HA returns an array of arrays

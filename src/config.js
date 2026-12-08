@@ -12,7 +12,7 @@ export function parseConfig(input) {
     throw new Error("Invalid configuration, expected an object");
   }
   const sources = _parseDataSources(input);
-  const layout = _parseLayout(input);
+  const layout = _parseLayout("layout" in input ? input.layout : undefined);
   if (
     !("vega" in input) ||
     !input.vega ||
@@ -106,14 +106,21 @@ function _parseDataSources(input) {
 }
 
 /**
- * @param {Object} input
+ * @param {unknown} input
  * @return {LayoutSpec}
  */
 function _parseLayout(input) {
-  const layout = { height: 250 };
-
-  if (!("layout" in input) || Array.isArray(input.layout)) {
-    return layout;
+  if (input === undefined) {
+    return { height: 250 };
   }
-  return layout;
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Invalid config, layout must be an object");
+  }
+  const height = "height" in input ? (input.height ?? 250) : 250;
+
+  if (typeof height !== "number" || !Number.isFinite(height) || height <= 0) {
+    throw new Error("Invalid config, layout.height must be strictly positive");
+  }
+
+  return { height };
 }

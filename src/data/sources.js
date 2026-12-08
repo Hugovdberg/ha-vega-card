@@ -15,7 +15,13 @@ export function readSource(source, entity) {
 
   switch (source.source) {
     case "state":
-      return {time: entity.last_updated, value: entity.state};
+      const time =
+        source.timestamp === "now"
+          ? new Date().toISOString()
+          : source.timestamp === "last_changed"
+            ? entity.last_changed
+            : entity.last_updated;
+      return { time, value: entity.state };
 
     case "attribute":
       return entity.attributes[source.attribute] ?? null;

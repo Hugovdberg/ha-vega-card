@@ -36,7 +36,13 @@
  */
 
 /**
- * @typedef {{name: string, entity: string, source: "state", transform?: Transform}} StateSource
+ * @typedef {{
+ *   name: string,
+ *   entity: string,
+ *   source: "state",
+ *   transform?: Transform,
+ *   timestamp?: "last_changed" | "last_updated" | "now"
+ * }} StateSource
  *
  * @typedef {{
  *   name: string,

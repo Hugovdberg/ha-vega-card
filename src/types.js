@@ -7,6 +7,8 @@
  * @typedef {Object} EntityState
  * @property {string} state
  * @property {Record<string, unknown>} attributes
+ * @property {string} last_changed
+ * @property {string} last_updated
  */
 
 /**

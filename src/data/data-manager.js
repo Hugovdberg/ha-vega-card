@@ -1,9 +1,19 @@
+/**
+ * @typedef {import("../types.js").CardConfig} CardConfig
+ * @typedef {import("../types.js").EntityState} EntityState
+ * @typedef {import("../types.js").HomeAssistant} HomeAssistant
+ * @typedef {import("../types.js").HistorySource} HistorySource
+ */
+/**
+ * @typedef {() => void} DataCallback
+ */
 import { readHistory, readSource } from "./sources.js";
 import { transformData } from "./transform.js";
 export class DataManager {
   constructor() {
     // Data storage
     this._entities = new Map();
+    /** @type {Map<string, unknown>} */
     this._datasets = new Map();
 
     // History management
@@ -14,9 +24,13 @@ export class DataManager {
     // Prevent outdated async responses
     this._generation = 0;
 
+    /** @type {Set<DataCallback>} */
     this._subscribers = new Set();
   }
 
+  /**
+   * @param {CardConfig} config
+   */
   start(config) {
     if (!config) return;
 
@@ -44,6 +58,10 @@ export class DataManager {
     }
     this._historyTimers.clear();
   }
+  /**
+   * @param {string} name
+   * @param {number} timeout
+   */
   _markStaleAfterTimeout(name, timeout) {
     const deadline = Date.now() + timeout;
     const existing = this._historyTimers.get(name);
@@ -74,9 +92,15 @@ export class DataManager {
     this._staleHistory.clear();
   }
 
+  /**
+   * @param {DataCallback} callback
+   */
   subscribe(callback) {
     this._subscribers.add(callback);
   }
+  /**
+   * @param {DataCallback} callback
+   */
   unsubscribe(callback) {
     this._subscribers.delete(callback);
   }
@@ -86,12 +110,22 @@ export class DataManager {
     }
   }
   // Manage entities
+  /**
+   * @param {string} name
+   */
   hasEntity(name) {
     return this._entities.has(name);
   }
+  /**
+   * @param {string} name
+   * @param {EntityState} entity
+   */
   setEntity(name, entity) {
     this._entities.set(name, entity);
   }
+  /**
+   * @param {string} name
+   */
   getEntity(name) {
     return this._entities.get(name);
   }
@@ -100,26 +134,47 @@ export class DataManager {
   hasDatasets() {
     return this._datasets.size > 0;
   }
+  /**
+   * @param {string} name
+   */
   hasDataset(name) {
     return this._datasets.has(name);
   }
+  /**
+   * @param {string} name
+   * @param {unknown} data
+   */
   setDataset(name, data) {
     return this._datasets.set(name, data);
   }
+  /**
+   * @param {string} name
+   */
   getDataset(name) {
     return this._datasets.get(name);
   }
   getDatasets() {
     return this._datasets;
   }
+  /**
+   * @param {string} name
+   */
   deleteDataset(name) {
     this._datasets.delete(name);
   }
+  /**
+   * @param {HomeAssistant} hass
+   * @param {CardConfig} config
+   */
   update(hass, config) {
     const dirtyDatasets = this._updateStates(hass, config);
     const pendingHistory = this._updateStaleHistory(hass, config);
     return { dirtyDatasets, pendingHistory };
   }
+  /**
+   * @param {HomeAssistant} hass
+   * @param {CardConfig} config
+   */
   async _updateStaleHistory(hass, config) {
     // console.debug("[DataManager] Stale history", {
     //   stale: [...this._staleHistory],
@@ -139,6 +194,7 @@ export class DataManager {
         continue;
       }
 
+      if (source.source !== "history") continue;
       const result = await this._updateHistory(hass, name, source);
       // console.debug("[DataManager] History result", {
       //   name,
@@ -161,6 +217,10 @@ export class DataManager {
     }
     return changed;
   }
+  /**
+   * @param {HomeAssistant} hass
+   * @param {CardConfig} config
+   */
   _updateStates(hass, config) {
     const dirtyDatasets = new Set();
     if (!config || !hass) return dirtyDatasets;
@@ -183,7 +243,9 @@ export class DataManager {
 
         this.setDataset(name, data);
       } catch (error) {
-        console.error(`[ha-vega-card] Dataset error: ${name}`, error);
+        const message = error instanceof Error ? error.message : String(error);
+
+        console.error(`[ha-vega-card] Dataset error: ${name}`, message);
 
         this.deleteDataset(name);
       }
@@ -192,6 +254,11 @@ export class DataManager {
 
     return dirtyDatasets;
   }
+  /**
+   * @param {HomeAssistant} hass
+   * @param {string} name
+   * @param {HistorySource} source
+   */
   async _updateHistory(hass, name, source) {
     const generation = this._generation;
 
@@ -227,10 +294,11 @@ export class DataManager {
       if (generation !== this._generation) {
         return "outdated";
       }
+      const message = error instanceof Error ? error.message : String(error);
 
-      status.error = error.message;
+      status.error = message;
 
-      console.error(`[ha-vega-card] History error: ${name}`, error);
+      console.error(`[ha-vega-card] History error: ${name}`, message);
       return "error";
     } finally {
       if (generation === this._generation) {

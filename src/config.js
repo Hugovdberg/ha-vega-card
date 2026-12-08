@@ -1,6 +1,7 @@
 /** @typedef {import("./types.js").DataSource} DataSource
  * @typedef {import("./types.js").CardConfig} CardConfig
  * @typedef {import("./types.js").LayoutSpec} LayoutSpec
+ * @typedef {import("./types.js").VegaSpec} VegaSpec
  */
 
 /**
@@ -21,9 +22,11 @@ export function parseConfig(input) {
   ) {
     throw new Error("Vega-Lite-specification missing");
   }
+
+  const vega = /** @type {VegaSpec} */ (input.vega);
   return {
     sources,
-    vega: input.vega,
+    vega,
     layout,
   };
 }

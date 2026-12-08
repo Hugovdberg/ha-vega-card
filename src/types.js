@@ -1,6 +1,8 @@
 /**
- * @typedef {Object} HomeAssistant
- * @property {<T>(method: string, path: string) => Promise<T>} callApi
+ * @typedef {{
+ *   callApi: <T>(method: string, path: string) => Promise<T>
+ *   states: Record<string, EntityState>
+ * }} HomeAssistant
  */
 
 /**
@@ -65,12 +67,19 @@
  */
 
 /**
- * @typedef {Object} LayoutSpec
- * @property {number} height
+ * @typedef {{
+ *  height: number
+ * }} LayoutSpec
  *
- * @typedef {Object} CardConfig
- * @property {Map<string, DataSource>} sources
- * @property {Object} vega
- * @property {LayoutSpec} layout
+ * @typedef {{
+ *   datasets?: Record<string, unknown[]>,
+ *   [key: string]: unknown
+ * }} VegaSpec
+ *
+ * @typedef {{
+ *   sources: Map<string, DataSource>
+ *   vega: VegaSpec
+ *   layout: LayoutSpec
+ * }} CardConfig
  */
 export {};

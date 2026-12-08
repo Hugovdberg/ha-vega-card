@@ -1,3 +1,10 @@
+/**
+ * @typedef {import("./types.js").CardConfig} CardConfig
+ * @typedef {import("./types.js").EntityState} EntityState
+ * @typedef {import("./types.js").HomeAssistant} HomeAssistant
+ * @typedef {import("./types.js").HistorySource} HistorySource
+ */
+/** @typedef {import("vega-embed").VisualizationSpec} VisualizationSpec */
 import { changeset } from "vega";
 import embed from "vega-embed";
 import { parseConfig } from "./config.js";
@@ -29,6 +36,7 @@ class HaVegaCard extends HTMLElement {
 
     // Manage container size correctly
     this._resizeObserver = null;
+    /** @type {{width: number , height: number } | null} */
     this._dimensions = null;
     this._heightFromParent = false;
   }
@@ -37,6 +45,9 @@ class HaVegaCard extends HTMLElement {
   // CONFIGURATION
   // --------------------------------------------------
 
+  /**
+   * @param {unknown} input
+   */
   setConfig(input) {
     console.debug("[ha-vega-card] setConfig");
 
@@ -53,7 +64,7 @@ class HaVegaCard extends HTMLElement {
     this.destroyVega();
 
     // Remove any previously imposed fallback height
-    if (this._vegaContainer) {
+    if (this._vegaContainer && this._vegaContainer instanceof HTMLElement) {
       this._vegaContainer.style.height = "";
     }
 
@@ -87,11 +98,15 @@ class HaVegaCard extends HTMLElement {
   // HOME ASSISTANT STATE UPDATES
   // --------------------------------------------------
 
+  /**
+   * @param {HomeAssistant} hass
+   */
   set hass(hass) {
     this._hass = hass;
     this.updateData();
   }
   updateData() {
+    if (!this._hass || !this._config) return;
     const { dirtyDatasets, pendingHistory } = this._dataManager.update(this._hass, this._config);
     // console.debug("[ha-vega-card] updateData", {
     //   dirtyDatasets: [...dirtyDatasets],
@@ -123,6 +138,7 @@ class HaVegaCard extends HTMLElement {
       hasConfig: !!this._config,
       hasHass: !!this._hass,
     });
+    if (!this._config) return;
     this._dataManager.start(this._config);
     // Restore visualization if data already exists
     if (this._dataManager.hasDatasets()) {
@@ -245,11 +261,18 @@ class HaVegaCard extends HTMLElement {
 
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
-    if (!this.isConnected || !this._vegaContainer) return null;
+    if (
+      !this.isConnected ||
+      !this._vegaContainer ||
+      !this._card ||
+      !this._config ||
+      !(this._vegaContainer instanceof HTMLElement)
+    )
+      return null;
 
     const rect = this._card.getBoundingClientRect();
     const width = this._vegaContainer.getBoundingClientRect().width;
-    const fallback = this._config.layout?.height ?? 250;
+    const fallback = this._config.layout.height;
 
     this._heightFromParent = rect.height > 10;
 
@@ -309,7 +332,8 @@ class HaVegaCard extends HTMLElement {
     await view.runAsync();
   }
   async renderVega() {
-    if (!this._vegaContainer) return;
+    if (!this._vegaContainer || !(this._vegaContainer instanceof HTMLElement) || !this._config)
+      return;
 
     const dimensions = await this.initializeDimensions();
 
@@ -323,6 +347,7 @@ class HaVegaCard extends HTMLElement {
     }
 
     // First initialization
+    /** @type {Record<string, unknown[]>} */
     const datasets = {};
     for (const name of this._config.sources.keys()) {
       const data = this._dataManager.getDataset(name);
@@ -348,7 +373,7 @@ class HaVegaCard extends HTMLElement {
     };
 
     const generation = this._generation;
-    const result = await embed(this._vegaContainer, spec, {
+    const result = await embed(this._vegaContainer, /** @type {VisualizationSpec} */ (spec), {
       mode: "vega-lite",
       actions: false,
       renderer: "svg",

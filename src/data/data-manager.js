@@ -270,11 +270,13 @@ export class DataManager {
   async _updateHistory(hass, name, source) {
     const generation = this._generation;
 
-    const status = this._historyStatus.get(name) ?? /** @type {HistoryStatus} */ ({
-      loading: false,
-      lastUpdated: null,
-      error: null,
-    });
+    const status =
+      this._historyStatus.get(name) ??
+      /** @type {HistoryStatus} */ ({
+        loading: false,
+        lastUpdated: null,
+        error: null,
+      });
 
     // Prevent simultaneous requests
     if (status.loading) return "loading";

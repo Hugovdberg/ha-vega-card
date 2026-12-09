@@ -205,6 +205,7 @@ export class DataManager {
       switch (result) {
         case "updated":
           changed.add(name);
+          this._markStaleAfterTimeout(name, (source.refresh_interval ?? 300) * 1000);
           break;
         case "error":
           this._markStaleAfterTimeout(name, 10_000);

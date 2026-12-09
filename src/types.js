@@ -6,25 +6,28 @@
  */
 
 /**
- * @typedef {Object} EntityState
- * @property {string} state
- * @property {Record<string, unknown>} attributes
- * @property {string} last_changed
- * @property {string} last_updated
+ * @typedef {{
+ *   state: string,
+ *   attributes: Record<string, unknown>,
+ *   last_changed: string,
+ *   last_updated: string
+ * }} EntityState
  */
 
 /**
- * @typedef {Object} RecorderState
- * @property {string} state
- * @property {string} last_changed
+ * @typedef {{
+ *   state: string,
+ *   last_changed: string
+ * }} RecorderState
  */
 
 /** @typedef {RecorderState[][]} RecorderResponse */
 
 /**
- * @typedef {Object} HistoryRecord
- * @property {string} time
- * @property {number | string} value
+ * @typedef {{
+ *   time: string,
+ *   value: number | string
+ * }} HistoryRecord
  */
 
 /**

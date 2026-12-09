@@ -14,30 +14,39 @@ class HaVegaCard extends HTMLElement {
   constructor() {
     super();
 
+    /** @type {CardConfig | null} */
     this._config = null;
+    /** @type {HomeAssistant | null} */
     this._hass = null;
+    /** @type {HTMLElement | null} */
     this._card = null;
 
     this._dataManager = new DataManager();
     this.updateData = this.updateData.bind(this);
+    /** @type {() => void} */
+    this.updateData = this.updateData.bind(this);
     this._dataManager.subscribe(this.updateData);
 
     // Data update management
+    /** @type {Set<string>} */
     this._dirtyDatasets = new Set();
 
     // Prevent outdated async responses
     this._generation = 0;
 
     // Vega rendering
+    /** @type {HTMLElement | null} */
     this._vegaContainer = null;
     this._vegaResult = null;
     this._vegaRenderQueue = Promise.resolve();
     this._vegaDatasetNames = new Map();
 
     // Manage container size correctly
+    /** @type {ResizeObserver | null} */
     this._resizeObserver = null;
     /** @type {{width: number , height: number } | null} */
     this._dimensions = null;
+    /** @type {boolean} */
     this._heightFromParent = false;
   }
 

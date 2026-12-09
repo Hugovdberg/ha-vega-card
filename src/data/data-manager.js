@@ -6,6 +6,12 @@
  */
 /**
  * @typedef {() => void} DataCallback
+ *
+ * @typedef {{
+ *   loading: boolean,
+ *   lastUpdated: Date | null,
+ *   error: string | null
+ * }} HistoryStatus
  */
 import { readHistory, readSource } from "./sources.js";
 import { transformData } from "./transform.js";
@@ -17,6 +23,7 @@ export class DataManager {
     this._datasets = new Map();
 
     // History management
+    /** @type {Map<string, HistoryStatus>} */
     this._historyStatus = new Map();
     this._historyTimers = new Map();
     this._staleHistory = new Set();
@@ -263,11 +270,11 @@ export class DataManager {
   async _updateHistory(hass, name, source) {
     const generation = this._generation;
 
-    const status = this._historyStatus.get(name) ?? {
+    const status = this._historyStatus.get(name) ?? /** @type {HistoryStatus} */ ({
       loading: false,
       lastUpdated: null,
       error: null,
-    };
+    });
 
     // Prevent simultaneous requests
     if (status.loading) return "loading";

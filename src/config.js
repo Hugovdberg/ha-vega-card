@@ -1,4 +1,5 @@
-/** @typedef {import("./types.js").DataSource} DataSource
+/** 
+ * @typedef {import("./types.js").DataSource} DataSource
  * @typedef {import("./types.js").CardConfig} CardConfig
  * @typedef {import("./types.js").LayoutSpec} LayoutSpec
  * @typedef {import("./types.js").VegaSpec} VegaSpec

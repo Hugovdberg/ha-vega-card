@@ -31,6 +31,9 @@
  */
 
 /**
+ * @typedef {Record<string, unknown>} EntriesRecord
+ */
+/**
  * @typedef {{
  *   type: "entries",
  *   key?: string,

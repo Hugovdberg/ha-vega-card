@@ -1,4 +1,21 @@
-/** @typedef {import("../types.js").Transform} Transform */
+/**
+ * @typedef {import("../types.js").Transform} Transform
+ * @typedef {import("../types.js").EntriesRecord} EntriesRecord
+ */
+
+/**
+ * @template T
+ * @overload
+ * @param {T} data
+ * @param {undefined} [transform]
+ * @returns {T}
+ */
+/**
+ * @overload
+ * @param {unknown} data
+ * @param {Transform } transform
+ * @returns {EntriesRecord[]}
+ */
 
 /**
  * @param {unknown} data

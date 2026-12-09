@@ -247,7 +247,7 @@ export class DataManager {
 
       try {
         const rawData = readSource(source, entity);
-        const data = transformData(rawData, source.transform);
+        const data = source.transform ? transformData(rawData, source.transform) : rawData;
 
         this.setDataset(name, data);
       } catch (error) {

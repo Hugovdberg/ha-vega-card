@@ -1,3 +1,6 @@
+/**
+ * @typedef {import("../../src/types.js").EntriesRecord} EntriesRecord
+ */
 import { describe, expect, it } from "vitest";
 import { transformData } from "../../src/data/transform.js";
 
@@ -35,7 +38,7 @@ describe("transformData", () => {
 
   it("transforms a map of key-value pairs to records using the entries transform with empty input", () => {
     const input = {};
-    /** @type {unknown[]} */
+    /** @type {EntriesRecord[]} */
     const expectedOutput = [];
     const result = transformData(input, { type: "entries" });
     expect(result).toEqual(expectedOutput);
@@ -103,11 +106,8 @@ describe("invalid entries input", () => {
 
   it("rejects unknown transformation types", () => {
     expect(() =>
-        transformData(
-        { a: 1 },
         // @ts-expect-error Intentionally testing invalid input
-        { type: "unknown" }
-        )
+        transformData( { a: 1 }, { type: "unknown" })
     ).toThrow(/Unknown transformation/);
     });
 });

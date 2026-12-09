@@ -82,7 +82,7 @@ export async function readHistory(hass, source) {
     no_attributes: "1",
   });
 
-  const url = `history/period/${encodeURIComponent(start.toISOString())}` + `?${params.toString()}`;
+  const url = `history/period/${encodeURIComponent(start.toISOString())}?${params.toString()}`;
   /** @type {RecorderResponse} */
   const response = await hass.callApi("GET", url);
 

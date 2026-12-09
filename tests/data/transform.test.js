@@ -12,6 +12,7 @@ describe("transformData", () => {
     expect(result).toBe(input);
   });
   it("returns the same array instance for an empty array", () => {
+    /** @type {unknown[]} */
     const input = [];
     const result = transformData(input);
     expect(result).toBe(input);
@@ -34,6 +35,7 @@ describe("transformData", () => {
 
   it("transforms a map of key-value pairs to records using the entries transform with empty input", () => {
     const input = {};
+    /** @type {unknown[]} */
     const expectedOutput = [];
     const result = transformData(input, { type: "entries" });
     expect(result).toEqual(expectedOutput);
@@ -103,6 +105,7 @@ describe("invalid entries input", () => {
     expect(() =>
         transformData(
         { a: 1 },
+        // @ts-expect-error Intentionally testing invalid input
         { type: "unknown" }
         )
     ).toThrow(/Unknown transformation/);

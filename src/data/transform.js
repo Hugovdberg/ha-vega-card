@@ -2,7 +2,7 @@
 
 /**
  * @param {unknown} data
- * @param {Transform | undefined} transform
+ * @param {Transform } [transform]
  * @returns {unknown}
  */
 export function transformData(data, transform) {

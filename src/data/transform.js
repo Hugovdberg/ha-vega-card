@@ -44,3 +44,13 @@ export function transformData(data, transform) {
       throw new Error(`Unknown transformation: ${transform.type}`);
   }
 }
+
+/**
+ * @param {string} value
+ * @returns {number | string}
+ */
+export function parseNumeric(value) {
+  if (value.trim() === "") return value;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : value;
+}

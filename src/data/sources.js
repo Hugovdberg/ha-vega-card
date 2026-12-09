@@ -1,9 +1,13 @@
-/** @typedef {import("../types.js").DataSource} DataSource */
-/** @typedef {import("../types.js").HistorySource} HistorySource */
-/** @typedef {import("../types.js").EntityState} EntityState */
-/** @typedef {import("../types.js").HomeAssistant} HomeAssistant */
-/** @typedef {import("../types.js").HistoryRecord} HistoryRecord */
-/** @typedef {import("../types.js").RecorderResponse} RecorderResponse */
+/**
+ * @typedef {import("../types.js").DataSource} DataSource
+ * @typedef {import("../types.js").HistorySource} HistorySource
+ * @typedef {import("../types.js").EntityState} EntityState
+ * @typedef {import("../types.js").HomeAssistant} HomeAssistant
+ * @typedef {import("../types.js").HistoryRecord} HistoryRecord
+ * @typedef {import("../types.js").RecorderResponse} RecorderResponse
+ */
+
+import { parseNumeric } from "./transform.js";
 
 /**
  * @param {DataSource} source
@@ -21,7 +25,7 @@ export function readSource(source, entity) {
           : source.timestamp === "last_changed"
             ? entity.last_changed
             : entity.last_updated;
-      return { time, value: entity.state };
+      return { time, value: parseNumeric(entity.state) };
     }
 
     case "attribute":
@@ -61,12 +65,8 @@ export async function readHistory(hass, source) {
   // Convert to records
   return states
     .filter((state) => state.last_changed && state.state != null)
-    .map((state) => {
-      const numeric = Number(state.state);
-
-      return {
-        time: state.last_changed,
-        value: state.state.trim() !== "" && Number.isFinite(numeric) ? numeric : state.state,
-      };
-    });
+    .map((state) => ({
+      time: state.last_changed,
+      value: parseNumeric(state.state),
+    }));
 }

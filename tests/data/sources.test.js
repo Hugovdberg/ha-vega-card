@@ -40,7 +40,7 @@ describe("readSource for StateSource", () => {
 
     expect(result).toEqual({
       time: "2026-12-09T12:05:00Z",
-      value: "21.5",
+      value: 21.5,
     });
   });
   it("returns a record with the last_updated timestamp as time when requested", () => {
@@ -52,7 +52,7 @@ describe("readSource for StateSource", () => {
     const result = readSource(source, entity);
     expect(result).toEqual({
       time: "2026-12-09T12:05:00Z",
-      value: "21.5",
+      value: 21.5,
     });
   });
   it("returns a record with the last_changed timestamp as time when requested", () => {
@@ -64,7 +64,7 @@ describe("readSource for StateSource", () => {
     const result = readSource(source, entity);
     expect(result).toEqual({
       time: "2026-12-09T12:00:00Z",
-      value: "21.5",
+      value: 21.5,
     });
   });
   it("uses the current time when timestamp is now", () => {
@@ -84,7 +84,7 @@ describe("readSource for StateSource", () => {
 
       expect(result).toEqual({
         time: "2026-12-09T12:30:00.000Z",
-        value: entity.state,
+        value: 21.5,
       });
     } finally {
       vi.useRealTimers();

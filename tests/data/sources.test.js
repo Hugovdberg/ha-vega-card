@@ -83,7 +83,7 @@ describe("readSource for StateSource", () => {
       const result = readSource(source, entity);
 
       expect(result).toEqual({
-        time: "2026-12-09T12:30:00.000Z",
+        time: fixedTime.toISOString(),
         value: 21.5,
       });
     } finally {

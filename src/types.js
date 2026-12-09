@@ -27,6 +27,12 @@
  * @typedef {{
  *   time: string,
  *   value: number | string
+ * }} StateRecord
+ */
+/**
+ * @typedef {{
+ *   time: string,
+ *   value: number | string
  * }} HistoryRecord
  */
 

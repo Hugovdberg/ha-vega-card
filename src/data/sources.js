@@ -1,14 +1,41 @@
 /**
  * @typedef {import("../types.js").DataSource} DataSource
  * @typedef {import("../types.js").HistorySource} HistorySource
+ * @typedef {import("../types.js").StateSource} StateSource
  * @typedef {import("../types.js").EntityState} EntityState
+ * @typedef {import("../types.js").AttributeSource} AttributeSource
  * @typedef {import("../types.js").HomeAssistant} HomeAssistant
  * @typedef {import("../types.js").HistoryRecord} HistoryRecord
+ * @typedef {import("../types.js").StateRecord} StateRecord
  * @typedef {import("../types.js").RecorderResponse} RecorderResponse
  */
 
 import { parseNumeric } from "./transform.js";
 
+/**
+ * @overload
+ * @param {StateSource} source
+ * @param {EntityState} entity
+ * @returns {StateRecord}
+ */
+/**
+ * @overload
+ * @param {AttributeSource} source
+ * @param {EntityState} entity
+ * @returns {unknown}
+ */
+/**
+ * @overload
+ * @param {DataSource} source
+ * @param {null | undefined} entity
+ * @returns {null}
+ */
+/**
+ * @overload
+ * @param {DataSource} source
+ * @param {EntityState} entity
+ * @returns {unknown}
+ */
 /**
  * @param {DataSource} source
  * @param {EntityState | null | undefined} entity

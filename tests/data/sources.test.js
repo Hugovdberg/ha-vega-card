@@ -12,6 +12,7 @@ import { buildHomeAssistant } from "../fixtures/home-assistant.js";
 
 /** @type {EntityState} */
 const entity = {
+  entity_id: "sensor.temperature",
   state: "21.5",
   last_changed: "2026-12-09T12:00:00Z",
   last_updated: "2026-12-09T12:05:00Z",

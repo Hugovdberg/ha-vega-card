@@ -7,6 +7,7 @@
 
 /**
  * @typedef {{
+ *   entity_id: string,
  *   state: string,
  *   attributes: Record<string, unknown>,
  *   last_changed: string,

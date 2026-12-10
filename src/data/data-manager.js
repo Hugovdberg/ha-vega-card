@@ -228,6 +228,7 @@ export class DataManager {
   /**
    * @param {HomeAssistant} hass
    * @param {CardConfig} config
+   * @returns {Set<string>} The set of dirty dataset names
    */
   _updateStates(hass, config) {
     const dirtyDatasets = new Set();

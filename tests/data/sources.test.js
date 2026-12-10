@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { readHistory, readSource } from "../../src/data/sources.js";
+import { buildHomeAssistant } from "../fixtures/home-assistant.js";
 
 /** @type {EntityState} */
 const entity = {
@@ -136,32 +137,24 @@ const history_source = {
   source: "history",
 };
 
-/**
- * @param {unknown} apiResponse
- * @returns {HomeAssistant}
- */
-function buildHomeAssistant(apiResponse) {
-  return {
-    callApi: vi.fn().mockResolvedValue(apiResponse),
-    states: {},
-  };
-}
 describe("readHistory", () => {
   it("returns an array of history records", async () => {
     const response = [
       [
         {
+          entity_id: "sensor.temperature",
           last_changed: "2026-12-09T12:00:00Z",
           state: "21.5",
         },
         {
+          entity_id: "sensor.temperature",
           last_changed: "2026-12-09T12:05:00Z",
           state: "22.1",
         },
       ],
     ];
 
-    const hass = buildHomeAssistant(response);
+    const hass = buildHomeAssistant({ apiResponse: response });
     const result = await readHistory(hass, history_source);
     expect(result).toEqual([
       {
@@ -180,7 +173,7 @@ describe("readHistory", () => {
     vi.useFakeTimers();
     vi.setSystemTime(fixedTime);
     try {
-      const hass = buildHomeAssistant([[]]);
+      const hass = buildHomeAssistant({ apiResponse: [[]] });
       const result = await readHistory(hass, history_source);
       expect(result).toEqual([]);
       expect(hass.callApi).toHaveBeenCalledOnce();
@@ -197,7 +190,7 @@ describe("readHistory", () => {
     vi.useFakeTimers();
     vi.setSystemTime(fixedTime);
     try {
-      const hass = buildHomeAssistant([[]]);
+      const hass = buildHomeAssistant();
       const source = {
         ...history_source,
         hours: 1,
@@ -214,7 +207,7 @@ describe("readHistory", () => {
     }
   });
   it("requests history with the correct API parameters", async () => {
-    const hass = buildHomeAssistant([[]]);
+    const hass = buildHomeAssistant();
 
     await readHistory(hass, history_source);
 
@@ -231,25 +224,28 @@ describe("readHistory", () => {
 });
 describe("Errorneous readHistory calls", () => {
   it("throws an error when the API call fails", async () => {
-    const hass = buildHomeAssistant([[]]);
+    const hass = buildHomeAssistant();
     vi.mocked(hass.callApi).mockRejectedValueOnce(new Error("API error"));
 
     await expect(readHistory(hass, history_source)).rejects.toThrow("API error");
   });
   it("does not return records without a last_changed timestamp", async () => {
-    const hass = buildHomeAssistant([
-      [
-        {
-          entity_id: "sensor.temperature",
-          state: "21.5",
-        },
-        {
-          entity_id: "sensor.temperature",
-          state: "22.1",
-          last_changed: "2026-12-09T12:05:00Z",
-        },
+    const hass = buildHomeAssistant({
+      apiResponse: [
+        [
+          // @ts-expect-error missing last_changed timestamp
+          {
+            entity_id: "sensor.temperature",
+            state: "21.5",
+          },
+          {
+            entity_id: "sensor.temperature",
+            state: "22.1",
+            last_changed: "2026-12-09T12:05:00Z",
+          },
+        ],
       ],
-    ]);
+    });
 
     const result = await readHistory(hass, history_source);
     expect(result).toEqual([
@@ -260,24 +256,28 @@ describe("Errorneous readHistory calls", () => {
     ]);
   });
   it("does not return records without a state or null state", async () => {
-    const hass = buildHomeAssistant([
-      [
-        {
-          entity_id: "sensor.temperature",
-          state: null,
-          last_changed: "2026-12-09T12:05:00Z",
-        },
-        {
-          entity_id: "sensor.temperature",
-          last_changed: "2026-12-09T12:07:00Z",
-        },
-        {
-          entity_id: "sensor.temperature",
-          state: "22.1",
-          last_changed: "2026-12-09T12:10:00Z",
-        },
+    const hass = buildHomeAssistant({
+      apiResponse: [
+        [
+          {
+            entity_id: "sensor.temperature",
+            // @ts-expect-error state is null
+            state: null,
+            last_changed: "2026-12-09T12:05:00Z",
+          },
+          // @ts-expect-error missing state
+          {
+            entity_id: "sensor.temperature",
+            last_changed: "2026-12-09T12:07:00Z",
+          },
+          {
+            entity_id: "sensor.temperature",
+            state: "22.1",
+            last_changed: "2026-12-09T12:10:00Z",
+          },
+        ],
       ],
-    ]);
+    });
 
     const result = await readHistory(hass, history_source);
     expect(result).toEqual([
@@ -288,7 +288,7 @@ describe("Errorneous readHistory calls", () => {
     ]);
   });
   it("returns an empty array when the source is not a history source", async () => {
-    const hass = buildHomeAssistant([[]]);
+    const hass = buildHomeAssistant();
     const source = {
       ...history_source,
       source: "not_a_history_source",

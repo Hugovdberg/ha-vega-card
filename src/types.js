@@ -16,6 +16,7 @@
 
 /**
  * @typedef {{
+ *   entity_id: string,
  *   state: string,
  *   last_changed: string
  * }} RecorderState

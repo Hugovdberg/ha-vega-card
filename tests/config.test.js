@@ -54,4 +54,13 @@ describe("parseConfig", () => {
       }),
     ).toThrow(/height/i);
   });
+
+  it("accepts a config without data sources", () => {
+    const config = parseConfig({
+      ...validConfig,
+      data: [],
+    });
+
+    expect(config.sources.size).toBe(0);
+  });
 });

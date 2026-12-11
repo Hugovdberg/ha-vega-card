@@ -37,11 +37,11 @@ export function parseConfig(input) {
  * @returns {Map<string, DataSource>}
  */
 function _parseDataSources(input) {
-  if (!("data" in input) || !Array.isArray(input.data) || input.data.length < 1) {
-    throw new Error("Invalid configuration, need at least one datasource");
-  }
-
   const sources = new Map();
+  if (!("data" in input)) return sources;
+  if (!Array.isArray(input.data)) {
+    throw new Error("Invalid configuration, need a list of data sources");
+  }
 
   for (const source of input.data) {
     if (!source.name || !source.entity) {

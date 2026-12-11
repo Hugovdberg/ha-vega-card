@@ -2,6 +2,7 @@
  * @typedef {import("./types.js").CardConfig} CardConfig
  * @typedef {import("./types.js").EntityState} EntityState
  * @typedef {import("./types.js").HomeAssistant} HomeAssistant
+ * @typedef {import("./types.js").Dimensions} Dimensions
  * @typedef {import("./types.js").HistorySource} HistorySource
  */
 /** @typedef {import("vega-embed").VisualizationSpec} VisualizationSpec */
@@ -9,6 +10,7 @@ import { changeset } from "vega";
 import embed from "vega-embed";
 import { parseConfig } from "./config.js";
 import { DataManager } from "./data/data-manager.js";
+import { buildVegaSpec } from "./rendering/specs.js";
 
 class HaVegaCard extends HTMLElement {
   constructor() {
@@ -44,7 +46,7 @@ class HaVegaCard extends HTMLElement {
     // Manage container size correctly
     /** @type {ResizeObserver | null} */
     this._resizeObserver = null;
-    /** @type {{width: number , height: number } | null} */
+    /** @type {Dimensions | null} */
     this._dimensions = null;
     /** @type {boolean} */
     this._heightFromParent = false;
@@ -150,7 +152,7 @@ class HaVegaCard extends HTMLElement {
     if (!this._config) return;
     this._dataManager.start(this._config);
     // Restore visualization if data already exists
-    if (this._dataManager.hasDatasets()) {
+    if (this._config.sources.size === 0 || this._dataManager.hasDatasets()) {
       this.render();
     }
 
@@ -364,22 +366,7 @@ class HaVegaCard extends HTMLElement {
       datasets[name] = Array.isArray(data) ? data : [];
     }
 
-    const spec = {
-      ...this._config.vega,
-
-      width: dimensions.width,
-      height: dimensions.height,
-
-      autosize: {
-        type: "fit",
-        contains: "padding",
-      },
-
-      datasets: {
-        ...(this._config.vega.datasets ?? {}),
-        ...datasets,
-      },
-    };
+    const spec = buildVegaSpec(this._config, datasets, dimensions);
 
     const generation = this._generation;
     const result = await embed(this._vegaContainer, /** @type {VisualizationSpec} */ (spec), {

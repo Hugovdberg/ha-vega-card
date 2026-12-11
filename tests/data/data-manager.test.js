@@ -14,7 +14,11 @@ import { buildHomeAssistant } from "../fixtures/home-assistant.js";
 function buildCardConfig(sources) {
   return {
     sources,
-    vega: {},
+    vega: {
+      data: { values: [] },
+      mark: "point",
+      encoding: {},
+    },
     layout: { height: 400 },
   };
 }

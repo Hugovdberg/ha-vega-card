@@ -64,7 +64,7 @@
  *   name: string,
  *   entity: string,
  *   source: "attribute",
- *   attribute: string
+ *   attribute: string,
  *   transform?: Transform
  * }} AttributeSource
  *
@@ -73,7 +73,7 @@
  *   entity: string,
  *   source: "history",
  *   hours?: number,
- *   refresh_interval?: number
+ *   refresh_interval?: number,
  *   transform?: Transform
  * }} HistorySource
  *
@@ -85,15 +85,19 @@
  *  height: number
  * }} LayoutSpec
  *
- * @typedef {{
- *   datasets?: Record<string, unknown[]>,
- *   [key: string]: unknown
- * }} VegaSpec
+ * @typedef {import("vega-lite").TopLevelSpec} VegaSpec
  *
  * @typedef {{
  *   sources: Map<string, DataSource>
  *   vega: VegaSpec
  *   layout: LayoutSpec
  * }} CardConfig
+ */
+
+/**
+ * @typedef {{
+ *  width: number,
+ *  height: number
+ * }} Dimensions
  */
 export {};

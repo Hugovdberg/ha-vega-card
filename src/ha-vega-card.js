@@ -5,11 +5,9 @@
  * @typedef {import("./types.js").Dimensions} Dimensions
  * @typedef {import("./types.js").HistorySource} HistorySource
  */
-/** @typedef {import("vega-embed").VisualizationSpec} VisualizationSpec */
-import { changeset } from "vega";
-import embed from "vega-embed";
 import { parseConfig } from "./config.js";
 import { DataManager } from "./data/data-manager.js";
+import { VegaRenderer } from "./rendering/renderer.js";
 import { buildVegaSpec } from "./rendering/specs.js";
 
 class HaVegaCard extends HTMLElement {
@@ -25,8 +23,6 @@ class HaVegaCard extends HTMLElement {
 
     this._dataManager = new DataManager();
     this.updateData = this.updateData.bind(this);
-    /** @type {() => void} */
-    this.updateData = this.updateData.bind(this);
     this._dataManager.subscribe(this.updateData);
 
     // Data update management
@@ -39,9 +35,9 @@ class HaVegaCard extends HTMLElement {
     // Vega rendering
     /** @type {HTMLElement | null} */
     this._vegaContainer = null;
-    this._vegaResult = null;
+    /** @type {VegaRenderer | null} */
+    this._vegaRenderer = null;
     this._vegaRenderQueue = Promise.resolve();
-    this._vegaDatasetNames = new Map();
 
     // Manage container size correctly
     /** @type {ResizeObserver | null} */
@@ -72,7 +68,7 @@ class HaVegaCard extends HTMLElement {
     this._dataManager.stop();
 
     // Reset Vega for the new configuration
-    this.destroyVega();
+    this._vegaRenderer?.destroy();
 
     // Remove any previously imposed fallback height
     if (this._vegaContainer && this._vegaContainer instanceof HTMLElement) {
@@ -85,7 +81,6 @@ class HaVegaCard extends HTMLElement {
     // 5. Reset data state
     this._dataManager.reset();
     this._dirtyDatasets.clear();
-    this._vegaDatasetNames.clear();
 
     // 6. Reset layout state
     this._dimensions = null;
@@ -129,7 +124,9 @@ class HaVegaCard extends HTMLElement {
     if (dirtyDatasets.size > 0 && this.isConnected) {
       this.render();
     }
+    const generation = this._generation;
     pendingHistory.then((historyChanged) => {
+      if (generation !== this._generation) return;
       // console.debug("[ha-vega-card] History completed", [...historyChanged]);
       for (const name of historyChanged) {
         this._dirtyDatasets.add(name);
@@ -165,18 +162,11 @@ class HaVegaCard extends HTMLElement {
     // Invalidate pending requests
     this._generation++;
 
-    this.destroyVega();
+    this._vegaRenderer?.destroy();
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
   }
 
-  destroyVega() {
-    if (this._vegaResult) {
-      this._vegaResult.finalize();
-      this._vegaResult = null;
-    }
-    this._vegaDatasetNames.clear();
-  }
   // --------------------------------------------------
   // RENDERING
   // --------------------------------------------------
@@ -192,8 +182,16 @@ class HaVegaCard extends HTMLElement {
           </ha-card>
         `;
 
-      this._card = this.querySelector("ha-card");
-      this._vegaContainer = this.querySelector(".vega-container");
+      const card = this.querySelector("ha-card");
+      const container = this.querySelector(".vega-container");
+
+      if (!(card instanceof HTMLElement) || !(container instanceof HTMLElement)) {
+        throw new Error("Failed to initialize ha-vega-card DOM elements");
+      }
+
+      this._card = card;
+      this._vegaContainer = container;
+      this._vegaRenderer = new VegaRenderer(container);
       if (this.isConnected) {
         this.observeDimensions();
       }
@@ -220,51 +218,6 @@ class HaVegaCard extends HTMLElement {
       .catch((error) => {
         console.error("[ha-vega-card] Vega render error", error);
       });
-  }
-
-  async updateVegaData() {
-    if (!this._vegaResult || this._dirtyDatasets.size === 0) {
-      return;
-    }
-    console.count("[ha-vega-card] update vega data");
-
-    const view = this._vegaResult.view;
-
-    const dirtyDatasets = new Set(this._dirtyDatasets);
-    this._dirtyDatasets.clear();
-    for (const name of dirtyDatasets) {
-      const runtimeName = this._vegaDatasetNames.get(name);
-
-      if (!runtimeName) {
-        console.warn(`[ha-vega-card] No Vega dataset mapping for ${name}`);
-        continue;
-      }
-
-      const data = this._dataManager.getDataset(name);
-
-      const records = Array.isArray(data) ? data : [];
-
-      try {
-        view.change(
-          runtimeName,
-          changeset()
-            .remove(() => true)
-            .insert(records),
-        );
-
-        console.debug(`[ha-vega-card] Updated Vega dataset: ${name}`, records.length);
-      } catch (error) {
-        console.error("[ha-vega-card] Update Vega failed", error);
-        this._dirtyDatasets.add(name);
-      }
-    }
-
-    try {
-      await view.runAsync();
-    } catch (error) {
-      console.error("[ha-vega-card] Update Vega failed", error);
-      for (const name of dirtyDatasets) this._dirtyDatasets.add(name);
-    }
   }
 
   async initializeDimensions() {
@@ -331,29 +284,28 @@ class HaVegaCard extends HTMLElement {
     this._resizeObserver.observe(this._vegaContainer);
   }
 
-  async updateVegaDimensions() {
-    if (!this._vegaResult || !this._dimensions) {
-      return;
+  async pushVegaData() {
+    if (!this._vegaRenderer) return;
+    const dirtyDataMap = new Map(
+      Array.from(this._dirtyDatasets).map((name) => [name, this._dataManager.getDataset(name)]),
+    );
+    this._dirtyDatasets.clear();
+    const failedUpdates = await this._vegaRenderer.updateData(dirtyDataMap);
+    for (const name of failedUpdates) {
+      this._dirtyDatasets.add(name);
     }
-
-    const view = this._vegaResult.view;
-
-    view.width(this._dimensions.width).height(this._dimensions.height);
-
-    await view.runAsync();
   }
   async renderVega() {
-    if (!this._vegaContainer || !(this._vegaContainer instanceof HTMLElement) || !this._config)
-      return;
+    if (!this._vegaRenderer || !this._config) return;
 
+    const generation = this._generation;
     const dimensions = await this.initializeDimensions();
-
-    if (!dimensions) return;
+    if (!dimensions || generation !== this._generation || !this.isConnected) return;
 
     // Existing Vega view: update instead of rebuilding
-    if (this._vegaResult) {
-      await this.updateVegaData();
-      await this.updateVegaDimensions();
+    if (this._vegaRenderer.initialized) {
+      await this.pushVegaData();
+      await this._vegaRenderer.updateDimensions(dimensions);
       return;
     }
 
@@ -368,30 +320,7 @@ class HaVegaCard extends HTMLElement {
 
     const spec = buildVegaSpec(this._config, datasets, dimensions);
 
-    const generation = this._generation;
-    const result = await embed(this._vegaContainer, /** @type {VisualizationSpec} */ (spec), {
-      mode: "vega-lite",
-      actions: false,
-      renderer: "svg",
-    });
-    if (generation !== this._generation || !this.isConnected) {
-      result.finalize();
-      return;
-    }
-    this._vegaResult = result;
-
-    // Map available runtime datasets
-    this._vegaDatasetNames.clear();
-
-    for (const name of Object.keys(datasets)) {
-      const exists = this._vegaResult.vgSpec.data?.some((d) => d.name === name);
-
-      if (exists) {
-        this._vegaDatasetNames.set(name, name);
-      }
-    }
-
-    this._dirtyDatasets.clear();
+    await this._vegaRenderer.initialize(spec, Object.keys(datasets));
   }
   // --------------------------------------------------
   // CARD SIZING
